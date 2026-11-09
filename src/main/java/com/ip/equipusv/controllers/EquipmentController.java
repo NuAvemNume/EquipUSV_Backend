@@ -1,41 +1,62 @@
 package com.ip.equipusv.controllers;
 
 import com.ip.equipusv.entity.Equipment;
-import com.ip.equipusv.repositories.EquipmentRepository;
-import org.springframework.stereotype.Service;
+import com.ip.equipusv.services.EquipmentService;
+import jakarta.validation.Valid;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
-@Service
+@RestController
+@RequestMapping("/api/equipment")
 public class EquipmentController {
 
-    private final EquipmentRepository equipmentRepository;
+    private final EquipmentService equipmentService;
 
-    public EquipmentController(EquipmentRepository equipmentRepository) {
-        this.equipmentRepository = equipmentRepository;
+    public EquipmentController(EquipmentService equipmentService) {
+        this.equipmentService = equipmentService;
     }
 
+    @GetMapping
     public List<Equipment> findAll() {
-        return equipmentRepository.findAll();
+        return equipmentService.getAllEquipments();
     }
 
-    public Optional<Equipment> findById(UUID id) {
-        return equipmentRepository.findById(id);
+    @PostMapping
+    public ResponseEntity<Equipment> create(@Valid @RequestBody Equipment equipment) {
+        equipment.setId(null);
+        Equipment created = equipmentService.createEquipment(equipment);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
-    public Equipment save(Equipment equipment) {
-        return equipmentRepository.save(equipment);
+    @PutMapping("/{id}")
+    public Equipment update(@PathVariable UUID id, @Valid @RequestBody Equipment equipment) {
+        return equipmentService.updateEquipment(id, equipment);
     }
 
-    public Equipment update(UUID id, Equipment equipmentDetails) {
-        Equipment equipment = equipmentRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Equipment not found with id " + id));
-        return equipmentRepository.save(equipmentDetails);
-    }
-
-    public void delete(UUID id) {
-        equipmentRepository.deleteById(id);
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id) {
+        try {
+            equipmentService.deleteEquipment(id);
+            return ResponseEntity.noContent().build();
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Equipment cannot be deleted while reservation records reference it.",
+                    exception
+            );
+        }
     }
 }
