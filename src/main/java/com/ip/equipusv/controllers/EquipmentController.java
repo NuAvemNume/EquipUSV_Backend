@@ -1,5 +1,6 @@
 package com.ip.equipusv.controllers;
 
+import com.ip.equipusv.dto.EquipmentBatchRequest;
 import com.ip.equipusv.entity.Equipment;
 import com.ip.equipusv.services.EquipmentService;
 import jakarta.validation.Valid;
@@ -32,6 +33,12 @@ public class EquipmentController {
     @GetMapping
     public List<Equipment> findAll() {
         return equipmentService.getAllEquipments();
+    }
+
+    @PostMapping("/batch")
+    public ResponseEntity<List<Equipment>> createBatch(@Valid @RequestBody EquipmentBatchRequest request) {
+        List<Equipment> created = equipmentService.createEquipmentBatch(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PostMapping

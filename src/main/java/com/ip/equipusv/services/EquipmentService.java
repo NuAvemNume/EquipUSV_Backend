@@ -1,11 +1,14 @@
 package com.ip.equipusv.services;
 
+import com.ip.equipusv.dto.EquipmentBatchRequest;
 import com.ip.equipusv.entity.Equipment;
 import com.ip.equipusv.repositories.EquipmentRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,6 +25,22 @@ public class EquipmentService {
         return equipmentRepository.save(equipment);
     }
 
+    @Transactional
+    public List<Equipment> createEquipmentBatch(EquipmentBatchRequest request) {
+        List<Equipment> units = new ArrayList<>(request.quantity());
+        for (int index = 0; index < request.quantity(); index++) {
+            Equipment equipment = new Equipment();
+            equipment.setName(request.name());
+            equipment.setDescription(request.description());
+            equipment.setCategory(request.category());
+            equipment.setStatus(request.status());
+            equipment.setMaxBorrowDays(request.maxBorrowDays());
+            equipment.setImageData(request.imageData());
+            units.add(equipment);
+        }
+        return equipmentRepository.saveAll(units);
+    }
+
     public List<Equipment> getAllEquipments() {
         return equipmentRepository.findAll();
     }
@@ -32,6 +51,8 @@ public class EquipmentService {
             existingEquipment.setDescription(updatedDetails.getDescription());
             existingEquipment.setCategory(updatedDetails.getCategory());
             existingEquipment.setStatus(updatedDetails.getStatus());
+            existingEquipment.setMaxBorrowDays(updatedDetails.getMaxBorrowDays());
+            existingEquipment.setImageData(updatedDetails.getImageData());
             return equipmentRepository.save(existingEquipment);
         }).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment not found."));
     }
