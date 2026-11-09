@@ -2,7 +2,7 @@ spring:
   application:
     name: EquipUSV
   datasource:
-    url: jdbc:postgresql://localhost:5433/research_resource_manager
+    url: jdbc:postgresql://localhost:5432/research_resource_manager
     username: postgres
     password: Tovarovski123
     driver-class-name: org.postgresql.Driver
