@@ -22,6 +22,11 @@ public class SecurityConfig {
                 .cors(cors -> { })
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/equipment", "/api/equipment/**"))
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/v3/api-docs/**"
+                        ).permitAll()
                         .requestMatchers("/api/equipment", "/api/equipment/**").permitAll()
                         .anyRequest().authenticated())
                 .build();
