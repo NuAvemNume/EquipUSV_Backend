@@ -12,7 +12,6 @@ import java.util.UUID;
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
 
-    // Custom Read operations derived from your entity fields
     Optional<User> findByEmail(String email);
 
     List<User> findByRole(Role role);
