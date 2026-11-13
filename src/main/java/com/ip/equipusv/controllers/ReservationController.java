@@ -5,8 +5,10 @@ import com.ip.equipusv.dto.response.ReservationResponse;
 import com.ip.equipusv.services.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,39 +21,68 @@ public class ReservationController {
 
     private final ReservationService reservationService;
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
     public ResponseEntity<List<ReservationResponse>> findAll() {
         return ResponseEntity.ok(reservationService.getAllReservations());
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @GetMapping("/my")
+    public ResponseEntity<List<ReservationResponse>> findMyReservations(
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                reservationService.getMyReservations(authentication)
+        );
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @GetMapping("/my/history")
+    public ResponseEntity<List<ReservationResponse>> findMyHistory(
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                reservationService.getMyReservationHistory(authentication)
+        );
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @GetMapping("/{id}")
-    public ResponseEntity<ReservationResponse> findById(@PathVariable UUID id) {
-        return ResponseEntity.ok(reservationService.getReservationById(id));
+    public ResponseEntity<ReservationResponse> findById(
+            @PathVariable UUID id,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                reservationService.getReservationById(id, authentication)
+        );
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @PostMapping
     public ResponseEntity<ReservationResponse> create(
-            @Valid @RequestBody ReservationRequest request) {
+            @Valid @RequestBody ReservationRequest request,
+            Authentication authentication
+    ) {
+        ReservationResponse savedReservation =
+                reservationService.createReservation(request, authentication);
 
-        ReservationResponse savedReservation = reservationService.createReservation(request);
-        return ResponseEntity.status(201).body(savedReservation);
+        return ResponseEntity.status(HttpStatus.CREATED).body(savedReservation);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @PutMapping("/{id}")
     public ResponseEntity<ReservationResponse> update(
             @PathVariable UUID id,
-            @RequestBody ReservationRequest request) {
-
+            @Valid @RequestBody ReservationRequest request,
+            Authentication authentication
+    ) {
         return ResponseEntity.ok(
-                reservationService.updateReservation(id, request)
+                reservationService.updateReservation(id, request, authentication)
         );
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         reservationService.deleteReservation(id);

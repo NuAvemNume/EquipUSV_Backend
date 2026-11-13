@@ -1,6 +1,4 @@
-
 package com.ip.equipusv.services;
-
 
 import com.ip.equipusv.dto.request.ReservationRequest;
 import com.ip.equipusv.dto.response.ReservationResponse;
@@ -16,6 +14,7 @@ import com.ip.equipusv.repositories.EquipmentRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,59 +33,14 @@ public class ReservationService {
     private final ReservationMapper reservationMapper;
 
     @Transactional
-    public ReservationResponse createReservation(ReservationRequest request) {
-
-        if (request.startDate().isBefore(LocalDate.now())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Start date cannot be in the past"
-            );
-        }
-
-        if (request.endDate().isBefore(request.startDate())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "End date cannot be before start date"
-            );
-        }
-
-        User user = getUser(request.userId());
+    public ReservationResponse createReservation(
+            ReservationRequest request,
+            Authentication authentication)
+    {
+        User user = getAuthenticatedUser(authentication);
         Equipment equipment = getEquipment(request.equipmentId());
 
-        if (equipment.getStatus() != EquipmentStatus.AVAILABLE) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Equipment is not available"
-            );
-        }
-
-        long borrowDays = ChronoUnit.DAYS.between(
-                request.startDate(),
-                request.endDate()
-        ) + 1;
-
-        if (borrowDays > equipment.getMaxBorrowDays()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Reservation exceeds the maximum borrowing period"
-            );
-        }
-
-        boolean alreadyReserved =
-                reservationRepository
-                        .existsByEquipmentIdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
-                                equipment.getId(),
-                                ReservationStatus.CONFIRMED,
-                                request.endDate(),
-                                request.startDate()
-                        );
-
-        if (alreadyReserved) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Equipment is already reserved for this period"
-            );
-        }
+        validateReservation(request, equipment, null);
 
         Reservation reservation = reservationMapper.toEntity(request);
         reservation.setUser(user);
@@ -105,19 +59,43 @@ public class ReservationService {
                 .toList();
     }
 
-    public ReservationResponse getReservationById(UUID id) {
-        Reservation reservation = reservationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "Reservation not found with id " + id));
+    public List<ReservationResponse> getMyReservations(
+            Authentication authentication
+    ) {
+        User user = getAuthenticatedUser(authentication);
 
-        return reservationMapper.toResponse(reservation);
-    }
-
-    public List<ReservationResponse> getReservationsByUserId(UUID userId) {
-        return reservationRepository.findByUserId(userId)
+        return reservationRepository.findByUserId(user.getId())
                 .stream()
                 .map(reservationMapper::toResponse)
                 .toList();
+    }
+
+    public List<ReservationResponse> getMyReservationHistory(
+            Authentication authentication
+    ) {
+        User user = getAuthenticatedUser(authentication);
+
+        return reservationRepository.findByUserIdAndStatusIn(
+                        user.getId(),
+                        List.of(
+                                ReservationStatus.COMPLETED,
+                                ReservationStatus.CANCELLED
+                        )
+                )
+                .stream()
+                .map(reservationMapper::toResponse)
+                .toList();
+    }
+
+    public ReservationResponse getReservationById(
+            UUID id,
+            Authentication authentication
+    ) {
+        Reservation reservation = getReservation(id);
+
+        checkOwnership(reservation, authentication);
+
+        return reservationMapper.toResponse(reservation);
     }
 
     public List<ReservationResponse> getReservationsByEquipmentId(UUID equipmentId) {
@@ -127,31 +105,145 @@ public class ReservationService {
                 .toList();
     }
 
-    public ReservationResponse updateReservation(UUID id, ReservationRequest request) {
-        Reservation reservation = reservationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "Reservation not found with id " + id));
-        reservationMapper.updateEntity(request, reservation);
-        reservation.setUser(getUser(request.userId()));
-        reservation.setEquipment(getEquipment(request.equipmentId()));
-        return reservationMapper.toResponse(reservationRepository.save(reservation));
+    @Transactional
+    public ReservationResponse updateReservation(
+            UUID id,
+            ReservationRequest request,
+            Authentication authentication
+    ) {
+        Reservation reservation = getReservation(id);
+
+        checkOwnership(reservation, authentication);
+
+        Equipment equipment = getEquipment(request.equipmentId());
+
+        validateReservation(request, equipment, id);
+
+        reservation.setStartDate(request.startDate());
+        reservation.setEndDate(request.endDate());
+        reservation.setEquipment(equipment);
+
+        return reservationMapper.toResponse(
+                reservationRepository.save(reservation)
+        );
     }
 
     public void deleteReservation(UUID id) {
-        if (!reservationRepository.existsById(id)) {
-            throw new RuntimeException(
-                    "Reservation not found with id " + id);
-        }
-        reservationRepository.deleteById(id);
+        Reservation reservation = getReservation(id);
+        reservationRepository.delete(reservation);
     }
 
-    private User getUser(UUID userId) {
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with id " + userId));
+    private User getAuthenticatedUser(Authentication authentication) {
+        return userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Authenticated user not found"
+                ));
+    }
+
+    private void checkOwnership(
+            Reservation reservation,
+            Authentication authentication
+    ) {
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_ADMIN")
+                );
+
+        if (isAdmin) {
+            return;
+        }
+
+        User authenticatedUser = getAuthenticatedUser(authentication);
+
+        if (!reservation.getUser().getId().equals(authenticatedUser.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not allowed to access this reservation"
+            );
+        }
+    }
+
+    private Reservation getReservation(UUID id) {
+        return reservationRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Reservation not found with id " + id
+                ));
     }
 
     private Equipment getEquipment(UUID equipmentId) {
         return equipmentRepository.findById(equipmentId)
-                .orElseThrow(() -> new RuntimeException("Equipment not found with id " + equipmentId));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Equipment not found with id " + equipmentId
+                ));
+    }
+
+    private void validateReservation(
+            ReservationRequest request,
+            Equipment equipment,
+            UUID reservationId
+    ) {
+        if (request.startDate().isBefore(LocalDate.now())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Start date cannot be in the past"
+            );
+        }
+
+        if (request.endDate().isBefore(request.startDate())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "End date cannot be before start date"
+            );
+        }
+
+        if (equipment.getStatus() == EquipmentStatus.BROKEN) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Equipment is broken and cannot be reserved"
+            );
+        }
+
+        long borrowDays = ChronoUnit.DAYS.between(
+                request.startDate(),
+                request.endDate()
+        ) + 1;
+
+        if (borrowDays > equipment.getMaxBorrowDays()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Reservation exceeds the maximum borrowing period"
+            );
+        }
+
+        boolean alreadyReserved;
+
+        if (reservationId == null) {
+            alreadyReserved = reservationRepository
+                    .existsByEquipmentIdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                            equipment.getId(),
+                            ReservationStatus.CONFIRMED,
+                            request.endDate(),
+                            request.startDate()
+                    );
+        } else {
+            alreadyReserved = reservationRepository
+                    .existsByEquipmentIdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqualAndIdNot(
+                            equipment.getId(),
+                            ReservationStatus.CONFIRMED,
+                            request.endDate(),
+                            request.startDate(),
+                            reservationId
+                    );
+        }
+
+        if (alreadyReserved) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Equipment is already reserved for this period"
+            );
+        }
     }
 }

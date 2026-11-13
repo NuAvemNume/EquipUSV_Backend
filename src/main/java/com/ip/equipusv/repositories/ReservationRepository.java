@@ -14,6 +14,11 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
 
     List<Reservation> findByUserId(UUID userId);
 
+    List<Reservation> findByUserIdAndStatusIn(
+            UUID userId,
+            List<ReservationStatus> statuses
+    );
+
     List<Reservation> findByEquipmentId(UUID equipmentId);
 
     List<Reservation> findByStatus(ReservationStatus status);
@@ -23,5 +28,13 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
             ReservationStatus status,
             LocalDate requestedEndDate,
             LocalDate requestedStartDate
+    );
+
+    boolean existsByEquipmentIdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqualAndIdNot(
+            UUID equipmentId,
+            ReservationStatus status,
+            LocalDate requestedEndDate,
+            LocalDate requestedStartDate,
+            UUID reservationId
     );
 }
