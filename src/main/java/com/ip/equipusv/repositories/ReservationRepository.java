@@ -5,6 +5,7 @@ import com.ip.equipusv.enums.ReservationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,4 +17,11 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     List<Reservation> findByEquipmentId(UUID equipmentId);
 
     List<Reservation> findByStatus(ReservationStatus status);
+
+    boolean existsByEquipmentIdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+            UUID equipmentId,
+            ReservationStatus status,
+            LocalDate requestedEndDate,
+            LocalDate requestedStartDate
+    );
 }

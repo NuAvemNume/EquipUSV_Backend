@@ -8,7 +8,6 @@ import java.util.UUID;
 public record ReservationRequest(
         LocalDate startDate,
         LocalDate endDate,
-        ReservationStatus status,
         UUID userId,
         UUID equipmentId
 ) {}

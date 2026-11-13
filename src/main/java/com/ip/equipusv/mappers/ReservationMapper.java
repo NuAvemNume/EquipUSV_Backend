@@ -10,8 +10,10 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring")
 public interface ReservationMapper {
 
-    @Mapping(target = "user.id", source = "userId")
-    @Mapping(target = "equipment.id", source = "equipmentId")
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "status", ignore = true)
+    @Mapping(target = "user", ignore = true)
+    @Mapping(target = "equipment", ignore = true)
     Reservation toEntity(ReservationRequest request);
 
     @Mapping(target = "userId", source = "user.id")
@@ -19,7 +21,8 @@ public interface ReservationMapper {
     ReservationResponse toResponse(Reservation reservation);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "user.id", source = "userId")
-    @Mapping(target = "equipment.id", source = "equipmentId")
+    @Mapping(target = "status", ignore = true)
+    @Mapping(target = "user", ignore = true)
+    @Mapping(target = "equipment", ignore = true)
     void updateEntity(ReservationRequest request, @MappingTarget Reservation reservation);
 }
