@@ -5,6 +5,7 @@ import com.ip.equipusv.dto.request.RegisterRequest;
 import com.ip.equipusv.dto.response.LoginResponse;
 import com.ip.equipusv.dto.response.RegisterResponse;
 import com.ip.equipusv.services.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,7 @@ public class AuthController {
 
     private final AuthService authService;
 
+    @Operation(security = {})
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(
             @Valid @RequestBody RegisterRequest request
@@ -27,6 +29,7 @@ public class AuthController {
                 .body(authService.register(request));
     }
 
+    @Operation(security = {})
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
             @Valid @RequestBody LoginRequest request
