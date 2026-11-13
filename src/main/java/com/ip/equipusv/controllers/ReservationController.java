@@ -3,6 +3,7 @@ package com.ip.equipusv.controllers;
 import com.ip.equipusv.dto.request.ReservationRequest;
 import com.ip.equipusv.dto.response.ReservationResponse;
 import com.ip.equipusv.services.ReservationService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,7 +30,7 @@ public class ReservationController {
 
     @PostMapping
     public ResponseEntity<ReservationResponse> create(
-            @RequestBody ReservationRequest request) {
+            @Valid @RequestBody ReservationRequest request) {
 
         ReservationResponse savedReservation = reservationService.createReservation(request);
         return ResponseEntity.status(201).body(savedReservation);
