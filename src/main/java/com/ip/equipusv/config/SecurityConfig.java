@@ -1,3 +1,4 @@
+
 package com.ip.equipusv.config;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -20,14 +21,20 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
                 .cors(cors -> { })
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/equipment", "/api/equipment/**"))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(
+                        "/api/equipment", "/api/equipment/**",
+                        "/api/reservations", "/api/reservations/**"
+                ))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**"
                         ).permitAll()
-                        .requestMatchers("/api/equipment", "/api/equipment/**").permitAll()
+                        .requestMatchers(
+                                "/api/equipment", "/api/equipment/**",
+                                "/api/reservations", "/api/reservations/**"
+                        ).permitAll()
                         .anyRequest().authenticated())
                 .build();
     }
@@ -53,6 +60,8 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/equipment", configuration);
         source.registerCorsConfiguration("/api/equipment/**", configuration);
+        source.registerCorsConfiguration("/api/reservations", configuration);
+        source.registerCorsConfiguration("/api/reservations/**", configuration);
         return source;
     }
 }

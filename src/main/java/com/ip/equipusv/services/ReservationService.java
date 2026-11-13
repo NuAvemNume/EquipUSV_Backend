@@ -1,65 +1,105 @@
+
 package com.ip.equipusv.services;
 
+
+import com.ip.equipusv.dto.request.ReservationRequest;
+import com.ip.equipusv.dto.response.ReservationResponse;
 import com.ip.equipusv.entity.Reservation;
+import com.ip.equipusv.entity.User;
+import com.ip.equipusv.entity.Equipment;
+import com.ip.equipusv.mappers.ReservationMapper;
 import com.ip.equipusv.repositories.ReservationRepository;
+import com.ip.equipusv.repositories.UserRepository;
+import com.ip.equipusv.repositories.EquipmentRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
+@RequiredArgsConstructor
 @Service
 public class ReservationService {
 
     private final ReservationRepository reservationRepository;
+    private final UserRepository userRepository;
+    private final EquipmentRepository equipmentRepository;
+    private final ReservationMapper reservationMapper;
 
-    public ReservationService(ReservationRepository reservationRepository) {
-        this.reservationRepository = reservationRepository;
+    public ReservationResponse createReservation(ReservationRequest request) {
+        Reservation reservation = reservationMapper.toEntity(request);
+        reservation.setUser(
+                userRepository.findById(request.userId())
+                        .orElseThrow(() -> new RuntimeException("User not found"))
+        );
+        reservation.setEquipment(
+                equipmentRepository.findById(request.equipmentId())
+                        .orElseThrow(() -> new RuntimeException("Equipment not found"))
+        );
+        return reservationMapper.toResponse(
+                reservationRepository.save(reservation));
     }
 
-    // CREATE
-    public Reservation createReservation(Reservation reservation) {
-        // You could add validation here (e.g., checking if start date is before end date, or if equipment is available)
-        return reservationRepository.save(reservation);
+    public List<ReservationResponse> getAllReservations() {
+        return reservationRepository.findAll()
+                .stream()
+                .map(reservationMapper::toResponse)
+                .toList();
     }
 
-    // READ (All)
-    public List<Reservation> getAllReservations() {
-        return reservationRepository.findAll();
+    public ReservationResponse getReservationById(UUID id) {
+        Reservation reservation = reservationRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException(
+                        "Reservation not found with id " + id));
+
+        return reservationMapper.toResponse(reservation);
     }
 
-    // READ (By ID)
-    public Optional<Reservation> getReservationById(UUID id) {
-        return reservationRepository.findById(id);
+    public List<ReservationResponse> getReservationsByUserId(UUID userId) {
+        return reservationRepository.findByUserId(userId)
+                .stream()
+                .map(reservationMapper::toResponse)
+                .toList();
     }
 
-    // READ (By User ID)
-    public List<Reservation> getReservationsByUserId(UUID userId) {
-        return reservationRepository.findByUserId(userId);
+    public List<ReservationResponse> getReservationsByEquipmentId(UUID equipmentId) {
+        return reservationRepository.findByEquipmentId(equipmentId)
+                .stream()
+                .map(reservationMapper::toResponse)
+                .toList();
     }
 
-    // READ (By Equipment ID)
-    public List<Reservation> getReservationsByEquipmentId(UUID equipmentId) {
-        return reservationRepository.findByEquipmentId(equipmentId);
+    public ReservationResponse updateReservation(UUID id, ReservationRequest request) {
+        Reservation reservation = reservationRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException(
+                        "Reservation not found with id " + id));
+        reservationMapper.updateEntity(request, reservation);
+        reservation.setUser(
+                userRepository.findById(request.userId())
+                        .orElseThrow(() -> new RuntimeException("User not found"))
+        );
+        reservation.setEquipment(
+                equipmentRepository.findById(request.equipmentId())
+                        .orElseThrow(() -> new RuntimeException("Equipment not found"))
+        );
+        return reservationMapper.toResponse(reservationRepository.save(reservation));
     }
 
-    // UPDATE
-    public Reservation updateReservation(UUID id, Reservation updatedDetails) {
-        return reservationRepository.findById(id).map(existingReservation -> {
-            existingReservation.setStartDate(updatedDetails.getStartDate());
-            existingReservation.setEndDate(updatedDetails.getEndDate());
-            existingReservation.setStatus(updatedDetails.getStatus());
-            existingReservation.setUser(updatedDetails.getUser());
-            existingReservation.setEquipment(updatedDetails.getEquipment());
-            return reservationRepository.save(existingReservation);
-        }).orElseThrow(() -> new RuntimeException("Reservation not found with id " + id));
-    }
-
-    // DELETE
     public void deleteReservation(UUID id) {
         if (!reservationRepository.existsById(id)) {
-            throw new RuntimeException("Reservation not found with id " + id);
+            throw new RuntimeException(
+                    "Reservation not found with id " + id);
         }
         reservationRepository.deleteById(id);
+    }
+
+    private User getUser(UUID userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found with id " + userId));
+    }
+
+    private Equipment getEquipment(UUID equipmentId) {
+        return equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> new RuntimeException("Equipment not found with id " + equipmentId));
     }
 }

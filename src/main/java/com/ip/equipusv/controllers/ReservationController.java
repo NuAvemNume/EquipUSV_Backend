@@ -1,41 +1,53 @@
 package com.ip.equipusv.controllers;
 
-import com.ip.equipusv.entity.Reservation;
-import com.ip.equipusv.repositories.ReservationRepository;
-import org.springframework.stereotype.Service;
+import com.ip.equipusv.dto.request.ReservationRequest;
+import com.ip.equipusv.dto.response.ReservationResponse;
+import com.ip.equipusv.services.ReservationService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
-@Service
-public class ReservationController{
+@RequiredArgsConstructor
+@RestController
+@RequestMapping("/api/reservations")
+public class ReservationController {
 
-    private final ReservationRepository reservationRepository;
+    private final ReservationService reservationService;
 
-    public ReservationController(ReservationRepository reservationRepository) {
-        this.reservationRepository = reservationRepository;
+    @GetMapping
+    public ResponseEntity<List<ReservationResponse>> findAll() {
+        return ResponseEntity.ok(reservationService.getAllReservations());
     }
 
-    public List<Reservation> findAll() {
-        return reservationRepository.findAll();
+    @GetMapping("/{id}")
+    public ResponseEntity<ReservationResponse> findById(@PathVariable UUID id) {
+        return ResponseEntity.ok(reservationService.getReservationById(id));
     }
 
-    public Optional<Reservation> findById(UUID id) {
-        return reservationRepository.findById(id);
+    @PostMapping
+    public ResponseEntity<ReservationResponse> create(
+            @RequestBody ReservationRequest request) {
+
+        ReservationResponse savedReservation = reservationService.createReservation(request);
+        return ResponseEntity.status(201).body(savedReservation);
     }
 
-    public Reservation save(Reservation reservation) {
-        return reservationRepository.save(reservation);
+    @PutMapping("/{id}")
+    public ResponseEntity<ReservationResponse> update(
+            @PathVariable UUID id,
+            @RequestBody ReservationRequest request) {
+
+        return ResponseEntity.ok(
+                reservationService.updateReservation(id, request)
+        );
     }
 
-    public Reservation update(UUID id, Reservation reservationDetails) {
-        Reservation reservation = reservationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Reservation not found with id " + id));
-        return reservationRepository.save(reservationDetails);
-    }
-
-    public void delete(UUID id) {
-        reservationRepository.deleteById(id);
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id) {
+        reservationService.deleteReservation(id);
+        return ResponseEntity.noContent().build();
     }
 }

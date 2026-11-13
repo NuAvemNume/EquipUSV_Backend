@@ -1,6 +1,6 @@
 package com.ip.equipusv.controllers;
 
-import com.ip.equipusv.dto.EquipmentBatchRequest;
+import com.ip.equipusv.dto.request.EquipmentBatchRequest;
 import com.ip.equipusv.entity.Equipment;
 import com.ip.equipusv.services.EquipmentService;
 import jakarta.validation.Valid;

@@ -1,6 +1,6 @@
 package com.ip.equipusv.services;
 
-import com.ip.equipusv.dto.EquipmentBatchRequest;
+import com.ip.equipusv.dto.request.EquipmentBatchRequest;
 import com.ip.equipusv.entity.Equipment;
 import com.ip.equipusv.repositories.EquipmentRepository;
 import org.springframework.http.HttpStatus;

@@ -1,4 +1,4 @@
-package com.ip.equipusv.dto;
+package com.ip.equipusv.dto.request;
 
 import com.ip.equipusv.enums.EquipmentCategory;
 import com.ip.equipusv.enums.EquipmentStatus;
