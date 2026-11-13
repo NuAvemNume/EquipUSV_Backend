@@ -14,9 +14,6 @@ public record ReservationRequest(
         @NotNull(message = "End date is required")
         LocalDate endDate,
 
-        @NotNull(message = "User ID is required")
-        UUID userId,
-
         @NotNull(message = "Equipment ID is required")
         UUID equipmentId
 
