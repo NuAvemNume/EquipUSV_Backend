@@ -2,6 +2,7 @@ package com.ip.equipusv.controllers;
 
 import com.ip.equipusv.dto.request.ReservationRequest;
 import com.ip.equipusv.dto.response.ReservationResponse;
+import com.ip.equipusv.enums.ReservationStatus;
 import com.ip.equipusv.services.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -79,6 +80,17 @@ public class ReservationController {
     ) {
         return ResponseEntity.ok(
                 reservationService.updateReservation(id, request, authentication)
+        );
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ReservationResponse> updateStatus(
+            @PathVariable UUID id,
+            @RequestParam ReservationStatus status
+    ) {
+        return ResponseEntity.ok(
+                reservationService.updateReservationStatus(id, status)
         );
     }
 

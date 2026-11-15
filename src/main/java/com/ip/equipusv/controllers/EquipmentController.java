@@ -35,6 +35,12 @@ public class EquipmentController {
         return equipmentService.getAllEquipments();
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @GetMapping("/{id}")
+    public ResponseEntity<Equipment> findById(@PathVariable UUID id) {
+        return ResponseEntity.ok(equipmentService.getEquipmentById(id));
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/batch")
     public ResponseEntity<List<Equipment>> createBatch(@Valid @RequestBody EquipmentBatchRequest request) {

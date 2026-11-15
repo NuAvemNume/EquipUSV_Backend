@@ -45,6 +45,11 @@ public class EquipmentService {
         return equipmentRepository.findAll();
     }
 
+    public Equipment getEquipmentById(UUID id) {
+        return equipmentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment not found with id " + id));
+    }
+
     public Equipment updateEquipment(UUID id, Equipment updatedDetails) {
         return equipmentRepository.findById(id).map(existingEquipment -> {
             existingEquipment.setName(updatedDetails.getName());

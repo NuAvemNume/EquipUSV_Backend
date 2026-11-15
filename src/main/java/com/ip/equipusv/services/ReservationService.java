@@ -18,8 +18,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -133,6 +133,12 @@ public class ReservationService {
         reservationRepository.delete(reservation);
     }
 
+    public ReservationResponse updateReservationStatus(UUID id, ReservationStatus status) {
+        Reservation reservation = getReservation(id);
+        reservation.setStatus(status);
+        return reservationMapper.toResponse(reservationRepository.save(reservation));
+    }
+
     private User getAuthenticatedUser(Authentication authentication) {
         return userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -185,17 +191,17 @@ public class ReservationService {
             Equipment equipment,
             UUID reservationId
     ) {
-        if (request.startDate().isBefore(LocalDate.now())) {
+        if (request.startDate().isBefore(LocalDateTime.now().minusMinutes(2))) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Start date cannot be in the past"
+                    "Start date and time cannot be in the past"
             );
         }
 
-        if (request.endDate().isBefore(request.startDate())) {
+        if (!request.endDate().isAfter(request.startDate())) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "End date cannot be before start date"
+                    "End date and time must be after start date and time"
             );
         }
 
@@ -206,37 +212,41 @@ public class ReservationService {
             );
         }
 
-        long borrowDays = ChronoUnit.DAYS.between(
-                request.startDate(),
-                request.endDate()
-        ) + 1;
+        Duration duration = Duration.between(request.startDate(), request.endDate());
+        long totalMinutes = duration.toMinutes();
 
-        if (borrowDays > equipment.getMaxBorrowDays()) {
+        if (totalMinutes < 120) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Reservation exceeds the maximum borrowing period"
+                    "Minimum reservation duration is 2 hours"
+            );
+        }
+
+        long maxAllowedMinutes = equipment.getMaxBorrowDays() * 24L * 60L;
+        if (totalMinutes > maxAllowedMinutes) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Reservation exceeds the maximum borrowing period of " + equipment.getMaxBorrowDays() + " days"
             );
         }
 
         boolean alreadyReserved;
 
         if (reservationId == null) {
-            alreadyReserved = reservationRepository
-                    .existsByEquipmentIdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
-                            equipment.getId(),
-                            ReservationStatus.CONFIRMED,
-                            request.endDate(),
-                            request.startDate()
-                    );
+            alreadyReserved = reservationRepository.existsOverlappingReservation(
+                    equipment.getId(),
+                    ReservationStatus.CONFIRMED,
+                    request.startDate(),
+                    request.endDate()
+            );
         } else {
-            alreadyReserved = reservationRepository
-                    .existsByEquipmentIdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqualAndIdNot(
-                            equipment.getId(),
-                            ReservationStatus.CONFIRMED,
-                            request.endDate(),
-                            request.startDate(),
-                            reservationId
-                    );
+            alreadyReserved = reservationRepository.existsOverlappingReservationExcludingId(
+                    equipment.getId(),
+                    ReservationStatus.CONFIRMED,
+                    request.startDate(),
+                    request.endDate(),
+                    reservationId
+            );
         }
 
         if (alreadyReserved) {
