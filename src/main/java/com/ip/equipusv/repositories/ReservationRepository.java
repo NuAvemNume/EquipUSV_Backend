@@ -29,6 +29,32 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
         SELECT COUNT(r) > 0 FROM Reservation r
         WHERE r.equipment.id = :equipmentId
           AND r.status = :status
+          AND r.endDate <= :now
+    """)
+    boolean existsOverdueReservation(
+            @Param("equipmentId") UUID equipmentId,
+            @Param("status") ReservationStatus status,
+            @Param("now") LocalDateTime now
+    );
+
+    @Query("""
+        SELECT COUNT(r) > 0 FROM Reservation r
+        WHERE r.equipment.id = :equipmentId
+          AND r.status = :status
+          AND r.endDate <= :now
+          AND r.id <> :reservationId
+    """)
+    boolean existsOverdueReservationExcludingId(
+            @Param("equipmentId") UUID equipmentId,
+            @Param("status") ReservationStatus status,
+            @Param("now") LocalDateTime now,
+            @Param("reservationId") UUID reservationId
+    );
+
+    @Query("""
+        SELECT COUNT(r) > 0 FROM Reservation r
+        WHERE r.equipment.id = :equipmentId
+          AND r.status = :status
           AND r.startDate < :requestedEndDate
           AND r.endDate > :requestedStartDate
     """)

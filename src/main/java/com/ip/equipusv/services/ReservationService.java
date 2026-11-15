@@ -18,14 +18,21 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @RequiredArgsConstructor
 @Service
 public class ReservationService {
+
+    private static final ZoneId RESERVATION_ZONE = ZoneId.of("Europe/Bucharest");
 
     private final ReservationRepository reservationRepository;
     private final UserRepository userRepository;
@@ -38,7 +45,7 @@ public class ReservationService {
             Authentication authentication)
     {
         User user = getAuthenticatedUser(authentication);
-        Equipment equipment = getEquipment(request.equipmentId());
+        Equipment equipment = getEquipmentForReservation(request.equipmentId());
 
         validateReservation(request, equipment, null);
 
@@ -56,6 +63,32 @@ public class ReservationService {
         return reservationRepository.findAll()
                 .stream()
                 .map(reservationMapper::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public List<UUID> getAvailableEquipmentIds(LocalDate startDate, LocalDate endDate) {
+        validateDateRange(startDate, endDate);
+
+        LocalDateTime requestedStart = startDate.atStartOfDay();
+        LocalDateTime requestedEnd = endDate.plusDays(1).atStartOfDay();
+        LocalDateTime now = LocalDateTime.now(RESERVATION_ZONE);
+        Set<UUID> unavailableEquipmentIds = new HashSet<>();
+
+        for (Reservation reservation : reservationRepository.findByStatus(ReservationStatus.CONFIRMED)) {
+            boolean overdue = !reservation.getEndDate().isAfter(now);
+            boolean overlaps = reservation.getStartDate().isBefore(requestedEnd)
+                    && reservation.getEndDate().isAfter(requestedStart);
+            if (overdue || overlaps) {
+                unavailableEquipmentIds.add(reservation.getEquipment().getId());
+            }
+        }
+
+        long requestedDays = ChronoUnit.DAYS.between(startDate, endDate) + 1;
+        return equipmentRepository.findByStatus(EquipmentStatus.AVAILABLE).stream()
+                .filter(equipment -> requestedDays <= equipment.getMaxBorrowDays())
+                .filter(equipment -> !unavailableEquipmentIds.contains(equipment.getId()))
+                .map(Equipment::getId)
                 .toList();
     }
 
@@ -115,7 +148,7 @@ public class ReservationService {
 
         checkOwnership(reservation, authentication);
 
-        Equipment equipment = getEquipment(request.equipmentId());
+        Equipment equipment = getEquipmentForReservation(request.equipmentId());
 
         validateReservation(request, equipment, id);
 
@@ -178,8 +211,8 @@ public class ReservationService {
                 ));
     }
 
-    private Equipment getEquipment(UUID equipmentId) {
-        return equipmentRepository.findById(equipmentId)
+    private Equipment getEquipmentForReservation(UUID equipmentId) {
+        return equipmentRepository.findByIdForUpdate(equipmentId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Equipment not found with id " + equipmentId
@@ -191,42 +224,56 @@ public class ReservationService {
             Equipment equipment,
             UUID reservationId
     ) {
-        if (request.startDate().isBefore(LocalDateTime.now().minusMinutes(2))) {
+        LocalDate startDay = request.startDate().toLocalDate();
+        LocalDate endDay = request.endDate().toLocalDate();
+        if (startDay.isBefore(LocalDate.now(RESERVATION_ZONE))) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Start date and time cannot be in the past"
+                    "Reservation dates cannot be in the past"
             );
         }
 
-        if (!request.endDate().isAfter(request.startDate())) {
+        if (!request.startDate().toLocalTime().equals(LocalTime.MIDNIGHT)
+                || !request.endDate().toLocalTime().equals(LocalTime.MIDNIGHT)
+                || !request.endDate().isAfter(request.startDate())) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "End date and time must be after start date and time"
+                    "Reservations must cover complete calendar days"
             );
         }
 
-        if (equipment.getStatus() == EquipmentStatus.BROKEN) {
+        if (equipment.getStatus() != EquipmentStatus.AVAILABLE) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Equipment is broken and cannot be reserved"
+                    "Equipment is not available for reservation"
             );
         }
 
-        Duration duration = Duration.between(request.startDate(), request.endDate());
-        long totalMinutes = duration.toMinutes();
-
-        if (totalMinutes < 120) {
+        long durationDays = ChronoUnit.DAYS.between(startDay, endDay);
+        if (durationDays < 1) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Minimum reservation duration is 2 hours"
+                    "A reservation must cover at least one full day"
             );
         }
 
-        long maxAllowedMinutes = equipment.getMaxBorrowDays() * 24L * 60L;
-        if (totalMinutes > maxAllowedMinutes) {
+        if (durationDays > equipment.getMaxBorrowDays()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Reservation exceeds the maximum borrowing period of " + equipment.getMaxBorrowDays() + " days"
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now(RESERVATION_ZONE);
+        boolean alreadyOverdue = reservationId == null
+                ? reservationRepository.existsOverdueReservation(
+                        equipment.getId(), ReservationStatus.CONFIRMED, now)
+                : reservationRepository.existsOverdueReservationExcludingId(
+                        equipment.getId(), ReservationStatus.CONFIRMED, now, reservationId);
+        if (alreadyOverdue) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Equipment has an overdue reservation and must be marked returned first"
             );
         }
 
@@ -253,6 +300,21 @@ public class ReservationService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Equipment is already reserved for this period"
+            );
+        }
+    }
+
+    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate == null || endDate == null || startDate.isBefore(LocalDate.now(RESERVATION_ZONE))) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Reservation dates must start today or later"
+            );
+        }
+        if (endDate.isBefore(startDate)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "End date must be the same as or later than start date"
             );
         }
     }
