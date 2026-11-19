@@ -1,0 +1,19 @@
+
+services:
+  db:
+    image: postgres:16
+    container_name: equipusv-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: research_resource_manager
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - equipusv-data:/var/lib/postgresql/data
+
+volumes:
+  equipusv-data:
+    external: true
+    name: 62371bb29131626f4180fe3d8a84219a5e003651e0ddc230d6b1724ce8649e45
