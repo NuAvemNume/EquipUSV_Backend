@@ -1,4 +1,3 @@
-
 services:
   db:
     image: postgres:16
@@ -16,4 +15,4 @@ services:
 volumes:
   equipusv-data:
     external: true
-    name: 62371bb29131626f4180fe3d8a84219a5e003651e0ddc230d6b1724ce8649e45
+    name: ${VOLUME_NAME}
