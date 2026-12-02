@@ -76,6 +76,21 @@ class UserRepositoryTest {
     }
 
     @Test
+    void findByEmailIgnoreCase_shouldMatchRegardlessOfCase() {
+        Optional<User> result =
+                userRepository.findByEmailIgnoreCase("TEST@Example.com");
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getEmail()).isEqualTo("test@example.com");
+    }
+
+    @Test
+    void existsByEmailIgnoreCase_shouldMatchRegardlessOfCase() {
+        assertThat(userRepository.existsByEmailIgnoreCase("Test@EXAMPLE.com")).isTrue();
+        assertThat(userRepository.existsByEmailIgnoreCase("other@example.com")).isFalse();
+    }
+
+    @Test
     void existsByEmail_shouldReturnFalseWhenEmailDoesNotExist() {
         boolean result = userRepository.existsByEmail("unknown@example.com");
 

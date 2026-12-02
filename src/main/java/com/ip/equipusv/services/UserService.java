@@ -3,6 +3,7 @@ package com.ip.equipusv.services;
 import com.ip.equipusv.entity.User;
 import com.ip.equipusv.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -15,16 +16,20 @@ import java.util.UUID;
 @Service
 public class UserService {
 
+    private static final String EMAIL_TAKEN = "Email is already in use.";
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
     public User createUser(User user) {
-        if (userRepository.existsByEmail(user.getEmail())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already in use.");
+        String email = AuthService.normalizeEmail(user.getEmail());
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN);
         }
         user.setId(null);
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(user.getPassword()));
-        return userRepository.save(user);
+        return saveUser(user);
     }
 
     public List<User> getAllUsers() {
@@ -45,17 +50,18 @@ public class UserService {
         User existingUser = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with id " + id));
 
-        if (!existingUser.getEmail().equals(updatedUserDetails.getEmail())
-                && userRepository.existsByEmail(updatedUserDetails.getEmail())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already in use.");
+        String email = AuthService.normalizeEmail(updatedUserDetails.getEmail());
+        if (!existingUser.getEmail().equalsIgnoreCase(email)
+                && userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN);
         }
 
         existingUser.setName(updatedUserDetails.getName());
-        existingUser.setEmail(updatedUserDetails.getEmail());
+        existingUser.setEmail(email);
         existingUser.setPassword(passwordEncoder.encode(updatedUserDetails.getPassword()));
         existingUser.setRole(updatedUserDetails.getRole());
 
-        return userRepository.save(existingUser);
+        return saveUser(existingUser);
     }
 
     public void deleteUser(UUID id) {
@@ -63,5 +69,13 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with id " + id);
         }
         userRepository.deleteById(id);
+    }
+
+    private User saveUser(User user) {
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN, exception);
+        }
     }
 }

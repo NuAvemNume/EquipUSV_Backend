@@ -141,6 +141,20 @@ public class ReservationService {
 
         checkOwnership(reservation, authentication);
 
+        if (reservation.getStatus() != ReservationStatus.CONFIRMED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only confirmed reservations can be modified"
+            );
+        }
+
+        if (!reservation.getStartDate().isAfter(LocalDateTime.now(RESERVATION_ZONE))) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Reservations that have already started cannot be modified"
+            );
+        }
+
         Equipment equipment = getEquipmentForReservation(request.equipmentId());
 
         validateReservation(request, equipment, id);
@@ -161,6 +175,15 @@ public class ReservationService {
     @Transactional
     public ReservationResponse updateReservationStatus(UUID id, ReservationStatus status) {
         Reservation reservation = getReservation(id);
+
+        if (reservation.getStatus() != ReservationStatus.CONFIRMED
+                || status == ReservationStatus.CONFIRMED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only confirmed reservations can change status, to COMPLETED or CANCELLED"
+            );
+        }
+
         reservation.setStatus(status);
         return reservationMapper.toResponse(reservationRepository.save(reservation));
     }

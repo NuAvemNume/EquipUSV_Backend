@@ -522,6 +522,7 @@ class ReservationServiceTest {
     void updateReservationStatus_shouldUpdateStatus() {
         UUID reservationId = UUID.randomUUID();
         Reservation reservation = new Reservation();
+        reservation.setStatus(ReservationStatus.CONFIRMED);
 
         when(reservationRepository.findById(reservationId))
                 .thenReturn(Optional.of(reservation));
@@ -545,6 +546,85 @@ class ReservationServiceTest {
         assertEquals(response, result);
 
         verify(reservationRepository).save(reservation);
+    }
+
+    @Test
+    void updateReservationStatus_shouldRejectReconfirmingCancelledReservation() {
+        UUID reservationId = UUID.randomUUID();
+        Reservation reservation = new Reservation();
+        reservation.setStatus(ReservationStatus.CANCELLED);
+
+        when(reservationRepository.findById(reservationId))
+                .thenReturn(Optional.of(reservation));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> reservationService.updateReservationStatus(
+                        reservationId,
+                        ReservationStatus.CONFIRMED
+                )
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertEquals(ReservationStatus.CANCELLED, reservation.getStatus());
+        verify(reservationRepository, never()).save(any());
+    }
+
+    // UPDATE RESERVATION
+
+    @Test
+    void updateReservation_shouldRejectNonConfirmedReservation() {
+        UUID reservationId = UUID.randomUUID();
+        Reservation reservation = new Reservation();
+        reservation.setUser(user);
+        reservation.setStatus(ReservationStatus.COMPLETED);
+        reservation.setStartDate(today().plusDays(3));
+
+        when(reservationRepository.findById(reservationId))
+                .thenReturn(Optional.of(reservation));
+        when(userRepository.findByEmail("user@test.com"))
+                .thenReturn(Optional.of(user));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> reservationService.updateReservation(
+                        reservationId,
+                        createRequest(1),
+                        authentication
+                )
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verifyNoInteractions(equipmentRepository);
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void updateReservation_shouldRejectReservationThatAlreadyStarted() {
+        UUID reservationId = UUID.randomUUID();
+        Reservation reservation = new Reservation();
+        reservation.setUser(user);
+        reservation.setStatus(ReservationStatus.CONFIRMED);
+        reservation.setStartDate(today().minusDays(5));
+        reservation.setEndDate(today().minusDays(1));
+
+        when(reservationRepository.findById(reservationId))
+                .thenReturn(Optional.of(reservation));
+        when(userRepository.findByEmail("user@test.com"))
+                .thenReturn(Optional.of(user));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> reservationService.updateReservation(
+                        reservationId,
+                        createRequest(1),
+                        authentication
+                )
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verifyNoInteractions(equipmentRepository);
+        verify(reservationRepository, never()).save(any());
     }
 
     // HELPER METHODS
