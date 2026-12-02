@@ -2,6 +2,7 @@ package com.ip.equipusv.controllers;
 
 import com.ip.equipusv.dto.request.ReservationRequest;
 import com.ip.equipusv.dto.response.ReservationResponse;
+import com.ip.equipusv.enums.ReservationStatus;
 import com.ip.equipusv.services.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -12,8 +13,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
 import java.util.List;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -96,9 +97,21 @@ public class ReservationController {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ReservationResponse> updateStatus(
+            @PathVariable UUID id,
+            @RequestParam ReservationStatus status
+    ) {
+        return ResponseEntity.ok(
+                reservationService.updateReservationStatus(id, status)
+        );
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         reservationService.deleteReservation(id);
         return ResponseEntity.noContent().build();
     }
 }
+
