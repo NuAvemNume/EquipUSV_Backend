@@ -17,6 +17,7 @@ public interface ReservationMapper {
     Reservation toEntity(ReservationRequest request);
 
     @Mapping(target = "userId", source = "user.id")
+    @Mapping(target = "borrowerName", source = "user.name")
     @Mapping(target = "equipmentId", source = "equipment.id")
     ReservationResponse toResponse(Reservation reservation);
 

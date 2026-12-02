@@ -14,5 +14,6 @@ public record ReservationResponse(
         LocalDateTime endDate,
         ReservationStatus status,
         UUID userId,
+        String borrowerName,
         UUID equipmentId
 ) {}
