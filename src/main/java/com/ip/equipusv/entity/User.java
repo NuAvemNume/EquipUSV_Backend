@@ -1,6 +1,7 @@
 package com.ip.equipusv.entity;
 
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ip.equipusv.enums.Role;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
@@ -37,6 +38,7 @@ public class User {
 
     @NotBlank
     @Size(min = 8, max = 255)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(nullable = false)
     private String password;
 
