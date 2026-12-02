@@ -5,12 +5,14 @@ import com.ip.equipusv.dto.response.ReservationResponse;
 import com.ip.equipusv.services.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,6 +46,17 @@ public class ReservationController {
     ) {
         return ResponseEntity.ok(
                 reservationService.getMyReservationHistory(authentication)
+        );
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @GetMapping("/availability")
+    public ResponseEntity<List<UUID>> findAvailableEquipment(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        return ResponseEntity.ok(
+                reservationService.getAvailableEquipmentIds(startDate, endDate)
         );
     }
 
