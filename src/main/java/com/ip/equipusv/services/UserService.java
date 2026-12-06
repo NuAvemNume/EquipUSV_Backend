@@ -10,6 +10,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -23,7 +24,9 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailVerificationService emailVerificationService;
 
+    @Transactional
     public User createUser(User user) {
         String email = AuthService.normalizeEmail(user.getEmail());
         if (userRepository.existsByEmailIgnoreCase(email)) {
@@ -32,6 +35,7 @@ public class UserService {
         user.setId(null);
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(user.getPassword()));
+        emailVerificationService.issueCode(user);
         return saveUser(user);
     }
 
@@ -55,10 +59,12 @@ public class UserService {
         return new UserProfileResponse(
                 user.getId(),
                 user.getName(),
-                user.getEmail()
+                user.getEmail(),
+                user.isEmailVerified()
         );
     }
 
+    @Transactional
     public User updateUser(UUID id, User updatedUserDetails) {
         User existingUser = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with id " + id));
@@ -69,8 +75,13 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN);
         }
 
+        boolean emailChanged = !existingUser.getEmail().equalsIgnoreCase(email);
+
         existingUser.setName(updatedUserDetails.getName());
         existingUser.setEmail(email);
+        if (emailChanged) {
+            emailVerificationService.issueCode(existingUser);
+        }
         existingUser.setPassword(passwordEncoder.encode(updatedUserDetails.getPassword()));
         existingUser.setRole(updatedUserDetails.getRole());
 
@@ -78,6 +89,7 @@ public class UserService {
     }
 
 
+    @Transactional
     public UserProfileResponse updateOwnProfile(
             String currentEmail,
             UserProfileUpdateRequest request
@@ -86,10 +98,8 @@ public class UserService {
 
         String email = AuthService.normalizeEmail(request.email());
 
-        if (!email.endsWith("@usv.ro") && !email.endsWith("@usm.ro")) {
-            throw new InvalidInstitutionalEmailException(
-                    "Email must belong to usv.ro or usm.ro."
-            );
+        if (!InstitutionalEmail.isAllowed(email)) {
+            throw new InvalidInstitutionalEmailException(InstitutionalEmail.REQUIREMENT);
         }
 
         if (!user.getEmail().equalsIgnoreCase(email)
@@ -97,15 +107,21 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN);
         }
 
+        boolean emailChanged = !user.getEmail().equalsIgnoreCase(email);
+
         user.setName(request.name());
         user.setEmail(email);
+        if (emailChanged) {
+            emailVerificationService.issueCode(user);
+        }
 
         User updatedUser = saveUser(user);
 
         return new UserProfileResponse(
                 updatedUser.getId(),
                 updatedUser.getName(),
-                updatedUser.getEmail()
+                updatedUser.getEmail(),
+                updatedUser.isEmailVerified()
         );
     }
 

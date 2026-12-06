@@ -1,6 +1,7 @@
 
 package com.ip.equipusv.services;
 
+import com.ip.equipusv.config.GdprProperties;
 import com.ip.equipusv.dto.request.ReservationRequest;
 import com.ip.equipusv.dto.response.ReservationResponse;
 import com.ip.equipusv.entity.Equipment;
@@ -8,6 +9,7 @@ import com.ip.equipusv.entity.Reservation;
 import com.ip.equipusv.entity.User;
 import com.ip.equipusv.enums.EquipmentStatus;
 import com.ip.equipusv.enums.ReservationStatus;
+import com.ip.equipusv.events.ReservationConfirmedEvent;
 import com.ip.equipusv.mappers.ReservationMapper;
 import com.ip.equipusv.repositories.EquipmentRepository;
 import com.ip.equipusv.repositories.ReservationRepository;
@@ -15,9 +17,10 @@ import com.ip.equipusv.repositories.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -51,7 +54,9 @@ class ReservationServiceTest {
     @Mock
     private ReservationMapper reservationMapper;
 
-    @InjectMocks
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private ReservationService reservationService;
 
     private User user;
@@ -65,11 +70,21 @@ class ReservationServiceTest {
 
     @BeforeEach
     void setUp() {
+        reservationService = new ReservationService(
+                reservationRepository,
+                userRepository,
+                equipmentRepository,
+                reservationMapper,
+                new GdprProperties("1.0", null),
+                eventPublisher
+        );
+
         user = new User();
         user.setId(userId);
         user.setName("Test User");
         user.setEmail("user@test.com");
         user.setPassword("password123");
+        user.setEmailVerified(true);
 
         equipment = new Equipment();
         equipment.setId(equipmentId);
@@ -92,10 +107,14 @@ class ReservationServiceTest {
         ReservationRequest request = new ReservationRequest(
                 start,
                 end,
-                equipmentId
+                equipmentId,
+                true,
+                null
         );
 
         Reservation reservation = new Reservation();
+        reservation.setStartDate(start);
+        reservation.setEndDate(end);
         ReservationResponse response = createResponse(start, end);
 
         when(userRepository.findByEmail("user@test.com"))
@@ -132,8 +151,74 @@ class ReservationServiceTest {
         assertEquals(user, reservation.getUser());
         assertEquals(equipment, reservation.getEquipment());
         assertEquals(ReservationStatus.CONFIRMED, reservation.getStatus());
+        assertEquals("1.0", reservation.getGdprAgreementVersion());
+        assertNotNull(reservation.getGdprAcceptedAt());
 
         verify(reservationRepository).save(reservation);
+
+        ArgumentCaptor<ReservationConfirmedEvent> event =
+                ArgumentCaptor.forClass(ReservationConfirmedEvent.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertEquals("user@test.com", event.getValue().borrowerEmail());
+        assertEquals("Test Equipment", event.getValue().equipmentName());
+        assertEquals(start.toLocalDate(), event.getValue().firstDay());
+        assertEquals(end.toLocalDate().minusDays(1), event.getValue().lastDay());
+        assertEquals(2, event.getValue().days());
+        assertEquals("1.0", event.getValue().gdprAgreementVersion());
+        assertEquals(reservation.getGdprAcceptedAt(), event.getValue().gdprAcceptedAt());
+    }
+
+    @Test
+    void createReservation_shouldRejectUnverifiedEmail() {
+        user.setEmailVerified(false);
+
+        when(userRepository.findByEmail("user@test.com"))
+                .thenReturn(Optional.of(user));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> reservationService.createReservation(createRequest(1), authentication)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verifyNoInteractions(equipmentRepository, eventPublisher);
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void createReservation_shouldRequireGdprAcceptance() {
+        LocalDateTime start = today();
+        ReservationRequest request = new ReservationRequest(
+                start, start.plusDays(1), equipmentId, false, null);
+
+        when(userRepository.findByEmail("user@test.com"))
+                .thenReturn(Optional.of(user));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> reservationService.createReservation(request, authentication)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verifyNoInteractions(equipmentRepository, eventPublisher);
+    }
+
+    @Test
+    void createReservation_shouldRejectOutdatedGdprAgreementVersion() {
+        LocalDateTime start = today();
+        ReservationRequest request = new ReservationRequest(
+                start, start.plusDays(1), equipmentId, true, "0.9");
+
+        when(userRepository.findByEmail("user@test.com"))
+                .thenReturn(Optional.of(user));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> reservationService.createReservation(request, authentication)
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verifyNoInteractions(equipmentRepository, eventPublisher);
     }
 
     @Test
@@ -179,7 +264,9 @@ class ReservationServiceTest {
         ReservationRequest request = new ReservationRequest(
                 start,
                 end,
-                equipmentId
+                equipmentId,
+                true,
+                null
         );
 
         prepareUserAndEquipment();
@@ -203,7 +290,9 @@ class ReservationServiceTest {
         ReservationRequest request = new ReservationRequest(
                 start,
                 end,
-                equipmentId
+                equipmentId,
+                true,
+                null
         );
 
         prepareUserAndEquipment();
@@ -633,7 +722,9 @@ class ReservationServiceTest {
         return new ReservationRequest(
                 start,
                 start.plusDays(durationDays),
-                equipmentId
+                equipmentId,
+                true,
+                null
         );
     }
 
@@ -648,7 +739,10 @@ class ReservationServiceTest {
                 ReservationStatus.CONFIRMED,
                 userId,
                 "Test User",
-                equipmentId
+                equipmentId,
+                "Test Equipment",
+                "1.0",
+                null
         );
     }
 

@@ -3,6 +3,7 @@ package com.ip.equipusv.dto.response;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ip.equipusv.enums.ReservationStatus;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -16,5 +17,7 @@ public record ReservationResponse(
         UUID userId,
         String borrowerName,
         UUID equipmentId,
-        String equipmentName
+        String equipmentName,
+        String gdprAgreementVersion,
+        Instant gdprAcceptedAt
 ) {}

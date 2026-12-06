@@ -23,3 +23,12 @@ app:
   jwt:
     secret: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
     expiration: 7200000
+  mail:
+    from: test@equipusv.local
+  email-verification:
+    code-ttl: 15m
+    resend-cooldown: 60s
+    max-attempts: 5
+  gdpr:
+    agreement-version: "1.0"
+    agreement-url: ""

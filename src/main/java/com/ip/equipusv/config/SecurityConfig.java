@@ -49,6 +49,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
                         .requestMatchers("/api/auth/**", "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/gdpr/agreement").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(

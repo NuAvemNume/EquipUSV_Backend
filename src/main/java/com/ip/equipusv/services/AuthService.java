@@ -17,6 +17,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
@@ -27,13 +28,12 @@ public class AuthService {
 
     private static final String INVALID_CREDENTIALS = "Invalid email or password";
     private static final String EMAIL_TAKEN = "Email is already registered";
-    private static final String INVALID_INSTITUTIONAL_EMAIL =
-            "Registration requires an institutional email address (@usv.ro or @usm.ro)";
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
+    private final EmailVerificationService emailVerificationService;
 
     public LoginResponse login(LoginRequest request) {
         String email = normalizeEmail(request.email());
@@ -55,14 +55,15 @@ public class AuthService {
                 user.getRole().name()
         );
 
-        return new LoginResponse(token, "Bearer");
+        return new LoginResponse(token, "Bearer", user.isEmailVerified());
     }
 
+    @Transactional
     public RegisterResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
 
-        if (!hasAllowedInstitutionalDomain(email)) {
-            throw new InvalidInstitutionalEmailException(INVALID_INSTITUTIONAL_EMAIL);
+        if (!InstitutionalEmail.isAllowed(email)) {
+            throw new InvalidInstitutionalEmailException(InstitutionalEmail.REQUIREMENT);
         }
 
         if (userRepository.existsByEmailIgnoreCase(email)) {
@@ -74,6 +75,7 @@ public class AuthService {
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.USER);
+        emailVerificationService.issueCode(user);
 
         User savedUser;
         try {
@@ -86,15 +88,12 @@ public class AuthService {
                 savedUser.getId(),
                 savedUser.getName(),
                 savedUser.getEmail(),
-                savedUser.getRole().name()
+                savedUser.getRole().name(),
+                savedUser.isEmailVerified()
         );
     }
 
     static String normalizeEmail(String email) {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private static boolean hasAllowedInstitutionalDomain(String email) {
-        return email.endsWith("@usv.ro") || email.endsWith("@usm.ro");
     }
 }

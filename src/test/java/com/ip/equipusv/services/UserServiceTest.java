@@ -33,6 +33,9 @@ class UserServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private EmailVerificationService emailVerificationService;
+
     @InjectMocks
     private UserService userService;
 
@@ -63,6 +66,7 @@ class UserServiceTest {
         assertThat(result.getId()).isNull();
         assertThat(result.getEmail()).isEqualTo("test@example.com");
         assertThat(result.getPassword()).isEqualTo("hashed");
+        verify(emailVerificationService).issueCode(user);
         verify(userRepository).saveAndFlush(user);
     }
 
@@ -151,6 +155,7 @@ class UserServiceTest {
         assertThat(result.getEmail()).isEqualTo("updated@example.com");
         assertThat(result.getPassword()).isEqualTo("hashed-new");
         assertThat(result.getRole()).isEqualTo(Role.ADMIN);
+        verify(emailVerificationService).issueCode(user);
         verify(userRepository).saveAndFlush(user);
     }
 
@@ -171,6 +176,7 @@ class UserServiceTest {
 
         assertThat(result.getEmail()).isEqualTo("test@example.com");
         verify(userRepository, never()).existsByEmailIgnoreCase(anyString());
+        verifyNoInteractions(emailVerificationService);
     }
 
     @Test
