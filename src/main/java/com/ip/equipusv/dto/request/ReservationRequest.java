@@ -3,6 +3,7 @@ package com.ip.equipusv.dto.request;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -20,6 +21,13 @@ public record ReservationRequest(
         LocalDateTime endDate,
 
         @NotNull(message = "Equipment ID is required")
-        UUID equipmentId
+        UUID equipmentId,
+
+        @Schema(example = "true", description = "Must be true when creating a reservation: the borrower accepts the GDPR agreement")
+        Boolean gdprAccepted,
+
+        @Size(max = 50)
+        @Schema(example = "1.0", description = "Optional: the GDPR agreement version shown to the borrower; must match the current version")
+        String gdprAgreementVersion
 
 ) {}

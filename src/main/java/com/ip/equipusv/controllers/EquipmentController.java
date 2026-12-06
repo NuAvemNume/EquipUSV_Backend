@@ -31,8 +31,8 @@ public class EquipmentController {
 
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @GetMapping
-    public List<Equipment> findAll() {
-        return equipmentService.getAllEquipments();
+    public ResponseEntity<List<Equipment>> findAll() {
+        return ResponseEntity.ok(equipmentService.getAllEquipments());
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
@@ -58,8 +58,8 @@ public class EquipmentController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
-    public Equipment update(@PathVariable UUID id, @Valid @RequestBody Equipment equipment) {
-        return equipmentService.updateEquipment(id, equipment);
+    public ResponseEntity<Equipment> update(@PathVariable UUID id, @Valid @RequestBody Equipment equipment) {
+        return ResponseEntity.ok(equipmentService.updateEquipment(id, equipment));
     }
 
     @PreAuthorize("hasRole('ADMIN')")

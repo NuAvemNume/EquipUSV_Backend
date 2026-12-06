@@ -1,0 +1,34 @@
+
+spring:
+  application:
+    name: EquipUSV-test
+
+  datasource:
+    url: jdbc:h2:mem:equipusv_test;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173
+  jwt:
+    secret: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+    expiration: 7200000
+  mail:
+    from: test@equipusv.local
+  email-verification:
+    code-ttl: 15m
+    resend-cooldown: 60s
+    max-attempts: 5
+  gdpr:
+    agreement-version: "1.0"
+    agreement-url: ""

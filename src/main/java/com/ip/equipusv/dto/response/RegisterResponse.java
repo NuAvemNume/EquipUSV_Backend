@@ -6,5 +6,6 @@ public record RegisterResponse(
         UUID id,
         String name,
         String email,
-        String role
+        String role,
+        boolean emailVerified
 ) {}
