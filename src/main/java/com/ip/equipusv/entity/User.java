@@ -1,6 +1,7 @@
 package com.ip.equipusv.entity;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ip.equipusv.enums.Role;
 import jakarta.persistence.*;
@@ -12,6 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -46,4 +48,26 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Role role;
+
+    /**
+     * Accounts that existed before e-mail verification was introduced are treated as verified
+     * (column default); new accounts start unverified until they confirm the code sent to them.
+     */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean emailVerified = false;
+
+    @JsonIgnore
+    @Column(length = 100)
+    private String verificationCodeHash;
+
+    @JsonIgnore
+    private Instant verificationCodeExpiresAt;
+
+    @JsonIgnore
+    private Instant verificationCodeSentAt;
+
+    @JsonIgnore
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int verificationAttempts = 0;
 }

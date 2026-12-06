@@ -43,6 +43,9 @@ class AuthServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private EmailVerificationService emailVerificationService;
+
     @InjectMocks
     private AuthService authService;
 
@@ -52,6 +55,7 @@ class AuthServiceTest {
         user.setId(UUID.randomUUID());
         user.setEmail("user@example.com");
         user.setRole(Role.USER);
+        user.setEmailVerified(true);
 
         when(userRepository.findByEmailIgnoreCase("user@example.com")).thenReturn(Optional.of(user));
         when(jwtService.generateToken(user.getId(), "user@example.com", "USER")).thenReturn("jwt");
@@ -59,6 +63,7 @@ class AuthServiceTest {
         LoginResponse response = authService.login(new LoginRequest(" User@Example.com ", "password123"));
 
         assertThat(response.token()).isEqualTo("jwt");
+        assertThat(response.emailVerified()).isTrue();
     }
 
     @Test
@@ -88,6 +93,8 @@ class AuthServiceTest {
 
         assertThat(response.email()).isEqualTo("new@example.com");
         assertThat(response.role()).isEqualTo("USER");
+        assertThat(response.emailVerified()).isFalse();
+        verify(emailVerificationService).issueCode(any(User.class));
     }
 
     @Test

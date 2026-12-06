@@ -16,6 +16,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
@@ -31,6 +32,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
+    private final EmailVerificationService emailVerificationService;
 
     public LoginResponse login(LoginRequest request) {
         String email = normalizeEmail(request.email());
@@ -52,9 +54,10 @@ public class AuthService {
                 user.getRole().name()
         );
 
-        return new LoginResponse(token, "Bearer");
+        return new LoginResponse(token, "Bearer", user.isEmailVerified());
     }
 
+    @Transactional
     public RegisterResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
 
@@ -67,6 +70,7 @@ public class AuthService {
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.USER);
+        emailVerificationService.issueCode(user);
 
         User savedUser;
         try {
@@ -79,7 +83,8 @@ public class AuthService {
                 savedUser.getId(),
                 savedUser.getName(),
                 savedUser.getEmail(),
-                savedUser.getRole().name()
+                savedUser.getRole().name(),
+                savedUser.isEmailVerified()
         );
     }
 

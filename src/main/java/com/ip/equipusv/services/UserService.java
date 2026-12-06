@@ -7,6 +7,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -20,7 +21,9 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailVerificationService emailVerificationService;
 
+    @Transactional
     public User createUser(User user) {
         String email = AuthService.normalizeEmail(user.getEmail());
         if (userRepository.existsByEmailIgnoreCase(email)) {
@@ -29,6 +32,7 @@ public class UserService {
         user.setId(null);
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(user.getPassword()));
+        emailVerificationService.issueCode(user);
         return saveUser(user);
     }
 
@@ -46,6 +50,7 @@ public class UserService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with email " + email));
     }
 
+    @Transactional
     public User updateUser(UUID id, User updatedUserDetails) {
         User existingUser = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with id " + id));
@@ -56,8 +61,13 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN);
         }
 
+        boolean emailChanged = !existingUser.getEmail().equalsIgnoreCase(email);
+
         existingUser.setName(updatedUserDetails.getName());
         existingUser.setEmail(email);
+        if (emailChanged) {
+            emailVerificationService.issueCode(existingUser);
+        }
         existingUser.setPassword(passwordEncoder.encode(updatedUserDetails.getPassword()));
         existingUser.setRole(updatedUserDetails.getRole());
 

@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -44,4 +45,10 @@ public class Reservation {
     @JoinColumn(name = "equipment_id", nullable = false)
     private Equipment equipment;
 
+    /** Version of the GDPR agreement the borrower accepted when making this reservation. */
+    @Column(length = 50)
+    private String gdprAgreementVersion;
+
+    /** Moment the borrower accepted the GDPR agreement for this reservation. */
+    private Instant gdprAcceptedAt;
 }

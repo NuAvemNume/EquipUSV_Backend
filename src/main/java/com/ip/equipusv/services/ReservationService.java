@@ -1,5 +1,6 @@
 package com.ip.equipusv.services;
 
+import com.ip.equipusv.config.GdprProperties;
 import com.ip.equipusv.dto.request.ReservationRequest;
 import com.ip.equipusv.dto.response.ReservationResponse;
 import com.ip.equipusv.entity.Equipment;
@@ -7,17 +8,20 @@ import com.ip.equipusv.entity.Reservation;
 import com.ip.equipusv.entity.User;
 import com.ip.equipusv.enums.EquipmentStatus;
 import com.ip.equipusv.enums.ReservationStatus;
+import com.ip.equipusv.events.ReservationConfirmedEvent;
 import com.ip.equipusv.mappers.ReservationMapper;
 import com.ip.equipusv.repositories.EquipmentRepository;
 import com.ip.equipusv.repositories.ReservationRepository;
 import com.ip.equipusv.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -38,6 +42,8 @@ public class ReservationService {
     private final UserRepository userRepository;
     private final EquipmentRepository equipmentRepository;
     private final ReservationMapper reservationMapper;
+    private final GdprProperties gdprProperties;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ReservationResponse createReservation(
@@ -45,6 +51,9 @@ public class ReservationService {
             Authentication authentication
     ) {
         User user = getAuthenticatedUser(authentication);
+        requireVerifiedEmail(user);
+        String gdprAgreementVersion = requireGdprAcceptance(request);
+
         Equipment equipment = getEquipmentForReservation(request.equipmentId());
 
         validateReservation(request, equipment, null);
@@ -53,8 +62,13 @@ public class ReservationService {
         reservation.setUser(user);
         reservation.setEquipment(equipment);
         reservation.setStatus(ReservationStatus.CONFIRMED);
+        reservation.setGdprAgreementVersion(gdprAgreementVersion);
+        reservation.setGdprAcceptedAt(Instant.now());
 
-        return reservationMapper.toResponse(reservationRepository.save(reservation));
+        Reservation saved = reservationRepository.save(reservation);
+        eventPublisher.publishEvent(toConfirmedEvent(saved));
+
+        return reservationMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -194,6 +208,58 @@ public class ReservationService {
                         HttpStatus.NOT_FOUND,
                         "Authenticated user not found"
                 ));
+    }
+
+    private void requireVerifiedEmail(User user) {
+        if (!user.isEmailVerified()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Verify your e-mail address before making reservations"
+            );
+        }
+    }
+
+    /** Returns the agreement version being accepted, which is always the current one. */
+    private String requireGdprAcceptance(ReservationRequest request) {
+        if (!Boolean.TRUE.equals(request.gdprAccepted())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "You must accept the GDPR agreement to make a reservation"
+            );
+        }
+
+        String currentVersion = gdprProperties.agreementVersion();
+        if (request.gdprAgreementVersion() != null
+                && !request.gdprAgreementVersion().equals(currentVersion)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "The GDPR agreement has changed; review and accept version " + currentVersion
+            );
+        }
+
+        return currentVersion;
+    }
+
+    private ReservationConfirmedEvent toConfirmedEvent(Reservation reservation) {
+        User user = reservation.getUser();
+        Equipment equipment = reservation.getEquipment();
+        LocalDate firstDay = reservation.getStartDate().toLocalDate();
+        LocalDate endExclusive = reservation.getEndDate().toLocalDate();
+
+        return new ReservationConfirmedEvent(
+                reservation.getId(),
+                user.getEmail(),
+                user.getName(),
+                equipment.getId(),
+                equipment.getName(),
+                equipment.getCategory() == null ? null : equipment.getCategory().name(),
+                equipment.getDescription(),
+                firstDay,
+                endExclusive.minusDays(1),
+                ChronoUnit.DAYS.between(firstDay, endExclusive),
+                reservation.getGdprAgreementVersion(),
+                reservation.getGdprAcceptedAt()
+        );
     }
 
     private void checkOwnership(Reservation reservation, Authentication authentication) {

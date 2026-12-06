@@ -14,6 +14,8 @@ public interface ReservationMapper {
     @Mapping(target = "status", ignore = true)
     @Mapping(target = "user", ignore = true)
     @Mapping(target = "equipment", ignore = true)
+    @Mapping(target = "gdprAgreementVersion", ignore = true)
+    @Mapping(target = "gdprAcceptedAt", ignore = true)
     Reservation toEntity(ReservationRequest request);
 
     @Mapping(target = "userId", source = "user.id")
@@ -25,5 +27,7 @@ public interface ReservationMapper {
     @Mapping(target = "status", ignore = true)
     @Mapping(target = "user", ignore = true)
     @Mapping(target = "equipment", ignore = true)
+    @Mapping(target = "gdprAgreementVersion", ignore = true)
+    @Mapping(target = "gdprAcceptedAt", ignore = true)
     void updateEntity(ReservationRequest request, @MappingTarget Reservation reservation);
 }
