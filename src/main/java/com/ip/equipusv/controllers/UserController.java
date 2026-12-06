@@ -1,5 +1,7 @@
 package com.ip.equipusv.controllers;
 
+import com.ip.equipusv.dto.request.UserProfileUpdateRequest;
+import com.ip.equipusv.dto.response.UserProfileResponse;
 import com.ip.equipusv.entity.User;
 import com.ip.equipusv.services.UserService;
 import jakarta.validation.Valid;
@@ -28,10 +30,10 @@ public class UserController {
         return ResponseEntity.ok(userService.getAllUsers());
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @PreAuthorize("hasRole('USER')")
     @GetMapping("/me")
-    public ResponseEntity<User> findCurrentUser(Authentication authentication) {
-        return ResponseEntity.ok(userService.getUserByEmail(authentication.getName()));
+    public ResponseEntity<UserProfileResponse> findCurrentUser(Authentication authentication) {
+        return ResponseEntity.ok(userService.getUserProfile(authentication.getName()));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -51,6 +53,17 @@ public class UserController {
     @PutMapping("/{id}")
     public ResponseEntity<User> update(@PathVariable UUID id, @Valid @RequestBody User user) {
         return ResponseEntity.ok(userService.updateUser(id, user));
+    }
+
+    @PreAuthorize("hasRole('USER')")
+    @PutMapping("/me")
+    public ResponseEntity<UserProfileResponse> updateCurrentUser(
+            Authentication authentication,
+            @Valid @RequestBody UserProfileUpdateRequest request
+    ) {
+        return ResponseEntity.ok(
+                userService.updateOwnProfile(authentication.getName(), request)
+        );
     }
 
     @PreAuthorize("hasRole('ADMIN')")
