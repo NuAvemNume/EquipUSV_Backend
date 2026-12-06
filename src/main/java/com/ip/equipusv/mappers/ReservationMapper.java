@@ -21,6 +21,7 @@ public interface ReservationMapper {
     @Mapping(target = "userId", source = "user.id")
     @Mapping(target = "borrowerName", source = "user.name")
     @Mapping(target = "equipmentId", source = "equipment.id")
+    @Mapping(target = "equipmentName", source = "equipment.name")
     ReservationResponse toResponse(Reservation reservation);
 
     @Mapping(target = "id", ignore = true)

@@ -1,6 +1,9 @@
 package com.ip.equipusv.services;
 
+import com.ip.equipusv.dto.request.UserProfileUpdateRequest;
+import com.ip.equipusv.dto.response.UserProfileResponse;
 import com.ip.equipusv.entity.User;
+import com.ip.equipusv.exceptions.InvalidInstitutionalEmailException;
 import com.ip.equipusv.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -50,6 +53,17 @@ public class UserService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with email " + email));
     }
 
+    public UserProfileResponse getUserProfile(String email) {
+        User user = getUserByEmail(email);
+
+        return new UserProfileResponse(
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                user.isEmailVerified()
+        );
+    }
+
     @Transactional
     public User updateUser(UUID id, User updatedUserDetails) {
         User existingUser = userRepository.findById(id)
@@ -73,6 +87,44 @@ public class UserService {
 
         return saveUser(existingUser);
     }
+
+
+    @Transactional
+    public UserProfileResponse updateOwnProfile(
+            String currentEmail,
+            UserProfileUpdateRequest request
+    ) {
+        User user = getUserByEmail(currentEmail);
+
+        String email = AuthService.normalizeEmail(request.email());
+
+        if (!InstitutionalEmail.isAllowed(email)) {
+            throw new InvalidInstitutionalEmailException(InstitutionalEmail.REQUIREMENT);
+        }
+
+        if (!user.getEmail().equalsIgnoreCase(email)
+                && userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN);
+        }
+
+        boolean emailChanged = !user.getEmail().equalsIgnoreCase(email);
+
+        user.setName(request.name());
+        user.setEmail(email);
+        if (emailChanged) {
+            emailVerificationService.issueCode(user);
+        }
+
+        User updatedUser = saveUser(user);
+
+        return new UserProfileResponse(
+                updatedUser.getId(),
+                updatedUser.getName(),
+                updatedUser.getEmail(),
+                updatedUser.isEmailVerified()
+        );
+    }
+
 
     public void deleteUser(UUID id) {
         if (!userRepository.existsById(id)) {

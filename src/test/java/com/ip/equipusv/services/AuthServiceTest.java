@@ -6,6 +6,7 @@ import com.ip.equipusv.dto.response.LoginResponse;
 import com.ip.equipusv.dto.response.RegisterResponse;
 import com.ip.equipusv.entity.User;
 import com.ip.equipusv.enums.Role;
+import com.ip.equipusv.exceptions.InvalidInstitutionalEmailException;
 import com.ip.equipusv.repositories.UserRepository;
 import com.ip.equipusv.security.JwtService;
 import org.junit.jupiter.api.Test;
@@ -80,7 +81,7 @@ class AuthServiceTest {
 
     @Test
     void register_shouldNormalizeEmailAndEncodePassword() {
-        when(userRepository.existsByEmailIgnoreCase("new@example.com")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("new@student.usv.ro")).thenReturn(false);
         when(passwordEncoder.encode("password123")).thenReturn("hashed");
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> {
             User saved = invocation.getArgument(0);
@@ -89,9 +90,9 @@ class AuthServiceTest {
         });
 
         RegisterResponse response = authService.register(
-                new RegisterRequest("New User", "  New@Example.com", "password123"));
+                new RegisterRequest("New User", "  New@Student.USV.ro", "password123"));
 
-        assertThat(response.email()).isEqualTo("new@example.com");
+        assertThat(response.email()).isEqualTo("new@student.usv.ro");
         assertThat(response.role()).isEqualTo("USER");
         assertThat(response.emailVerified()).isFalse();
         verify(emailVerificationService).issueCode(any(User.class));
@@ -99,10 +100,10 @@ class AuthServiceTest {
 
     @Test
     void register_shouldThrowConflictWhenEmailExistsInAnyCase() {
-        when(userRepository.existsByEmailIgnoreCase("taken@example.com")).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase("taken@usv.ro")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(
-                new RegisterRequest("User", "TAKEN@example.com", "password123")))
+                new RegisterRequest("User", "TAKEN@usv.ro", "password123")))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasFieldOrPropertyWithValue("statusCode", HttpStatus.CONFLICT);
 
@@ -111,14 +112,24 @@ class AuthServiceTest {
 
     @Test
     void register_shouldThrowConflictWhenUniqueConstraintFails() {
-        when(userRepository.existsByEmailIgnoreCase("race@example.com")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("race@usm.md")).thenReturn(false);
         when(passwordEncoder.encode("password123")).thenReturn("hashed");
         when(userRepository.saveAndFlush(any(User.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate"));
 
         assertThatThrownBy(() -> authService.register(
-                new RegisterRequest("User", "race@example.com", "password123")))
+                new RegisterRequest("User", "race@usm.md", "password123")))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasFieldOrPropertyWithValue("statusCode", HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void register_shouldRejectNonInstitutionalEmail() {
+        assertThatThrownBy(() -> authService.register(
+                new RegisterRequest("User", "someone@gmail.com", "password123")))
+                .isInstanceOf(InvalidInstitutionalEmailException.class);
+
+        verifyNoInteractions(emailVerificationService);
+        verify(userRepository, never()).saveAndFlush(any());
     }
 }

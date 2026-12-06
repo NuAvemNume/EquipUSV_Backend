@@ -17,6 +17,7 @@ public record ReservationResponse(
         UUID userId,
         String borrowerName,
         UUID equipmentId,
+        String equipmentName,
         String gdprAgreementVersion,
         Instant gdprAcceptedAt
 ) {}

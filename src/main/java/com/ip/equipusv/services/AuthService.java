@@ -6,6 +6,7 @@ import com.ip.equipusv.dto.response.LoginResponse;
 import com.ip.equipusv.dto.response.RegisterResponse;
 import com.ip.equipusv.entity.User;
 import com.ip.equipusv.enums.Role;
+import com.ip.equipusv.exceptions.InvalidInstitutionalEmailException;
 import com.ip.equipusv.repositories.UserRepository;
 import com.ip.equipusv.security.JwtService;
 import lombok.RequiredArgsConstructor;
@@ -60,6 +61,10 @@ public class AuthService {
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
+
+        if (!InstitutionalEmail.isAllowed(email)) {
+            throw new InvalidInstitutionalEmailException(InstitutionalEmail.REQUIREMENT);
+        }
 
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN);
