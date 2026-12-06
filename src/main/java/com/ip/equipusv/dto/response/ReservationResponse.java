@@ -15,5 +15,6 @@ public record ReservationResponse(
         ReservationStatus status,
         UUID userId,
         String borrowerName,
-        UUID equipmentId
+        UUID equipmentId,
+        String equipmentName
 ) {}
