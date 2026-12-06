@@ -1,5 +1,6 @@
 package com.ip.equipusv.controllers;
 
+import com.ip.equipusv.dto.response.UserProfileResponse;
 import com.ip.equipusv.entity.User;
 import com.ip.equipusv.services.UserService;
 import jakarta.validation.Valid;
@@ -28,10 +29,10 @@ public class UserController {
         return ResponseEntity.ok(userService.getAllUsers());
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @PreAuthorize("hasRole('USER')")
     @GetMapping("/me")
-    public ResponseEntity<User> findCurrentUser(Authentication authentication) {
-        return ResponseEntity.ok(userService.getUserByEmail(authentication.getName()));
+    public ResponseEntity<UserProfileResponse> findCurrentUser(Authentication authentication) {
+        return ResponseEntity.ok(userService.getUserProfile(authentication.getName()));
     }
 
     @PreAuthorize("hasRole('ADMIN')")

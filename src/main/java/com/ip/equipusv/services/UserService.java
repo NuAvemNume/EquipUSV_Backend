@@ -1,5 +1,6 @@
 package com.ip.equipusv.services;
 
+import com.ip.equipusv.dto.response.UserProfileResponse;
 import com.ip.equipusv.entity.User;
 import com.ip.equipusv.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,16 @@ public class UserService {
     public User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with email " + email));
+    }
+
+    public UserProfileResponse getUserProfile(String email) {
+        User user = getUserByEmail(email);
+
+        return new UserProfileResponse(
+                user.getId(),
+                user.getName(),
+                user.getEmail()
+        );
     }
 
     public User updateUser(UUID id, User updatedUserDetails) {
