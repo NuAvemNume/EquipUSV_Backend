@@ -26,6 +26,8 @@ public class AuthService {
 
     private static final String INVALID_CREDENTIALS = "Invalid email or password";
     private static final String EMAIL_TAKEN = "Email is already registered";
+    private static final String INVALID_INSTITUTIONAL_EMAIL =
+            "Registration requires an institutional email address (@usv.ro or @usm.ro)";
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
@@ -58,6 +60,13 @@ public class AuthService {
     public RegisterResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
 
+        if (!hasAllowedInstitutionalDomain(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    INVALID_INSTITUTIONAL_EMAIL
+            );
+        }
+
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN);
         }
@@ -85,5 +94,9 @@ public class AuthService {
 
     static String normalizeEmail(String email) {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean hasAllowedInstitutionalDomain(String email) {
+        return email.endsWith("@usv.ro") || email.endsWith("@usm.ro");
     }
 }

@@ -84,8 +84,6 @@ class ReservationServiceTest {
         );
     }
 
-    // CREATE RESERVATION
-
     @Test
     void createReservation_shouldCreateReservationSuccessfully() {
         LocalDateTime start = today();
@@ -310,7 +308,6 @@ class ReservationServiceTest {
         verify(reservationRepository, never()).save(any());
     }
 
-    // GET RESERVATIONS
 
     @Test
     void getAllReservations_shouldReturnAllReservations() {
@@ -441,7 +438,6 @@ class ReservationServiceTest {
         verifyNoInteractions(userRepository);
     }
 
-    // AVAILABLE EQUIPMENT
 
     @Test
     void getAvailableEquipmentIds_shouldReturnOnlyEquipmentWithinBorrowLimit() {
@@ -484,7 +480,6 @@ class ReservationServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
     }
 
-    // DELETE RESERVATION
 
     @Test
     void deleteReservation_shouldDeleteExistingReservation() {
@@ -516,7 +511,6 @@ class ReservationServiceTest {
         verify(reservationRepository, never()).delete(any());
     }
 
-    // UPDATE RESERVATION STATUS
 
     @Test
     void updateReservationStatus_shouldUpdateStatus() {
@@ -570,7 +564,7 @@ class ReservationServiceTest {
         verify(reservationRepository, never()).save(any());
     }
 
-    // UPDATE RESERVATION
+
 
     @Test
     void updateReservation_shouldRejectNonConfirmedReservation() {
@@ -627,7 +621,7 @@ class ReservationServiceTest {
         verify(reservationRepository, never()).save(any());
     }
 
-    // HELPER METHODS
+
 
     private LocalDateTime today() {
         return LocalDate.now(reservationZone).atStartOfDay();
