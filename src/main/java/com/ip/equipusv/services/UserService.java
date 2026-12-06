@@ -1,7 +1,9 @@
 package com.ip.equipusv.services;
 
+import com.ip.equipusv.dto.request.UserProfileUpdateRequest;
 import com.ip.equipusv.dto.response.UserProfileResponse;
 import com.ip.equipusv.entity.User;
+import com.ip.equipusv.exceptions.InvalidInstitutionalEmailException;
 import com.ip.equipusv.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -74,6 +76,39 @@ public class UserService {
 
         return saveUser(existingUser);
     }
+
+
+    public UserProfileResponse updateOwnProfile(
+            String currentEmail,
+            UserProfileUpdateRequest request
+    ) {
+        User user = getUserByEmail(currentEmail);
+
+        String email = AuthService.normalizeEmail(request.email());
+
+        if (!email.endsWith("@usv.ro") && !email.endsWith("@usm.ro")) {
+            throw new InvalidInstitutionalEmailException(
+                    "Email must belong to usv.ro or usm.ro."
+            );
+        }
+
+        if (!user.getEmail().equalsIgnoreCase(email)
+                && userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN);
+        }
+
+        user.setName(request.name());
+        user.setEmail(email);
+
+        User updatedUser = saveUser(user);
+
+        return new UserProfileResponse(
+                updatedUser.getId(),
+                updatedUser.getName(),
+                updatedUser.getEmail()
+        );
+    }
+
 
     public void deleteUser(UUID id) {
         if (!userRepository.existsById(id)) {
