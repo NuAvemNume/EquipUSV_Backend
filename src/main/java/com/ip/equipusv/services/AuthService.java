@@ -6,6 +6,7 @@ import com.ip.equipusv.dto.response.LoginResponse;
 import com.ip.equipusv.dto.response.RegisterResponse;
 import com.ip.equipusv.entity.User;
 import com.ip.equipusv.enums.Role;
+import com.ip.equipusv.exceptions.InvalidInstitutionalEmailException;
 import com.ip.equipusv.repositories.UserRepository;
 import com.ip.equipusv.security.JwtService;
 import lombok.RequiredArgsConstructor;
@@ -61,10 +62,7 @@ public class AuthService {
         String email = normalizeEmail(request.email());
 
         if (!hasAllowedInstitutionalDomain(email)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    INVALID_INSTITUTIONAL_EMAIL
-            );
+            throw new InvalidInstitutionalEmailException(INVALID_INSTITUTIONAL_EMAIL);
         }
 
         if (userRepository.existsByEmailIgnoreCase(email)) {
