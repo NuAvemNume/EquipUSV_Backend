@@ -9,7 +9,7 @@ import java.util.List;
 final class InstitutionalEmail {
 
     static final String REQUIREMENT =
-            "Registration requires an institutional email address (usv.ro, usm.md or usm.ro, including subdomains such as student.usv.ro)";
+            "Registration requires an institutional email address (usv.ro, usm.ro or student.usv.ro)";
 
     private static final List<String> DOMAINS = List.of("usv.ro", "student.usv.ro", "usm.ro");
 
